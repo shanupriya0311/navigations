@@ -1,0 +1,120 @@
+#include <iostream>
+#include <map>
+#include <vector>
+#include <queue>
+#include <cmath>
+#include <limits>
+#include <string>
+#include <unordered_set>
+#include<algorithm>
+
+struct Node {
+    std::string name;
+    double latitude;
+    double longitude;
+};
+
+double distance(double lat1, double lon1, double lat2, double lon2) {
+    // Euclidean approximation for small areas
+    return std::sqrt(std::pow(lat1 - lat2, 2) + std::pow(lon1 - lon2, 2));
+}
+
+double heuristic(const Node& a, const Node& b) {
+    return distance(a.latitude, a.longitude, b.latitude, b.longitude);
+}
+
+int main() {
+    // Define nodes
+    std::map<std::string, Node> nodes = {
+        {"M", {"M", 10.88017358327225, 77.02103406542976}},
+        {"L", {"L", 10.88024776230847, 77.0215084753488}},
+        {"L1", {"L1", 10.879810519128236, 77.02160771712431}},
+        {"A", {"A", 10.879610335287657, 77.02174719199967}},
+        {"A1", {"A1", 10.87988620093194, 77.02207868620616}},
+    };
+
+    // Define adjacency list
+    std::map<std::string, std::vector<std::string>> adjacency = {
+        {"M", {"L"}},
+        {"L", {"A"}},
+        {"L1", {"A"}},
+        {"A1", {"A"}},
+        {"A", {}}
+    };
+
+    // User location coordinates
+    double userLat = 10.880068264383441;
+    double userLon = 77.02155338291017;
+
+    // Insert UserLocation node
+    nodes["UserLocation"] = {"UserLocation", userLat, userLon};
+
+    // Find nearest node to the user location
+    std::string nearestNode = "";
+    double minDist = std::numeric_limits<double>::max();
+    for (const auto& entry : nodes) {
+        if (entry.first == "UserLocation") continue;
+        double dist = distance(userLat, userLon, entry.second.latitude, entry.second.longitude);
+        if (dist < minDist) {
+            minDist = dist;
+            nearestNode = entry.first;
+        }
+    }
+
+    // Connect user location to nearest node
+    adjacency["UserLocation"] = {nearestNode};
+
+    // Optionally, for bidirectional
+    // adjacency[nearestNode].push_back("UserLocation");
+
+    // --- A* algorithm ---
+    std::string start = "UserLocation";
+    std::string goal = "A";
+
+    // Priority queue: (cost, node name)
+    using PQElement = std::pair<double, std::string>;
+    std::priority_queue<PQElement, std::vector<PQElement>, std::greater<PQElement>> frontier;
+
+    std::map<std::string, std::string> came_from;
+    std::map<std::string, double> cost_so_far;
+
+    frontier.push({0, start});
+    came_from[start] = "";
+    cost_so_far[start] = 0;
+
+    while (!frontier.empty()) {
+        std::string current = frontier.top().second;
+        frontier.pop();
+
+        if (current == goal) break;
+
+        for (const auto& neighbor : adjacency[current]) {
+            double new_cost = cost_so_far[current] +
+                              distance(nodes[current].latitude, nodes[current].longitude,
+                                       nodes[neighbor].latitude, nodes[neighbor].longitude);
+            if (cost_so_far.find(neighbor) == cost_so_far.end() || new_cost < cost_so_far[neighbor]) {
+                cost_so_far[neighbor] = new_cost;
+                double priority = new_cost + heuristic(nodes[neighbor], nodes[goal]);
+                frontier.push({priority, neighbor});
+                came_from[neighbor] = current;
+            }
+        }
+    }
+
+    // Reconstruct path
+    std::vector<std::string> path;
+    std::string node = goal;
+    while (node != "") {
+        path.push_back(node);
+        node = came_from[node];
+    }
+    std::reverse(path.begin(), path.end());
+
+    // Output
+    std::cout << "A* Path:" << std::endl;
+    for (const auto& n : path) {
+        std::cout << nodes[n].name << " (" << nodes[n].latitude << ", " << nodes[n].longitude << ")\n";
+    }
+
+    return 0;
+}

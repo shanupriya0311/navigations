@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KCE Block Search</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+      background: url("img.jpeg") no-repeat center center fixed;
+      background-size: cover;
+    }
+
+    h1 {
+      background-color: rgba(0, 51, 102, 0.85);
+      color: white;
+      padding: 15px;
+      margin: 0;
+    }
+
+    #searchBox {
+      margin: 20px;
+      padding: 10px;
+      width: 80%;
+      max-width: 400px;
+      font-size: 16px;
+      border: 2px solid #003366;
+      border-radius: 5px;
+      box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+    }
+
+    #results {
+      list-style: none;
+      padding: 0;
+      margin: 0 auto;
+      max-width: 400px;
+    }
+
+    li {
+      background-color: rgba(255, 255, 255, 0.9);
+      border: 1px solid #ccc;
+      margin: 5px 0;
+      padding: 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    li:hover {
+      background-color: #003366;
+      color: white;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body>
+
+  <h1>KCE Block Finder</h1>
+  <input type="text" id="searchBox" placeholder="Search for a block..." onkeyup="searchBlocks()">
+  <ul id="results"></ul>
+
+  <script>
+    // Block details (latitude, longitude)
+    const nodes = {
+      BlockA:{lat:10.879577, lon:77.021792}, BlockB:{lat:10.878834, lon:77.022383},
+      Entrance:{lat:10.880306, lon:77.022466}, 
+      BlockC:{lat:10.879050, lon:77.020435}, Library:{lat:10.880436, lon:77.021530},
+      Canteen:{lat:10.878697, lon:77.021417}, BlockM:{lat:10.880272, lon:77.020950},
+      BlockD:{lat:10.879103, lon:77.021530}, GirlsHostel:{lat:10.877919, lon:77.022621},
+      Ragavendra:{lat:10.878473, lon:77.021210},
+      BoysHostel:{lat:10.878142, lon:77.021698}, 
+      BlockE:{lat:10.876864, lon:77.020491},
+      Academichall:{lat:10.877527, lon:77.019626}
+    };
+
+    // Display all blocks initially
+    window.onload = function() {
+      displayBlocks(Object.keys(nodes));
+    };
+
+    function searchBlocks() {
+      const query = document.getElementById('searchBox').value.toLowerCase();
+      const filtered = Object.keys(nodes).filter(name => name.toLowerCase().includes(query));
+      displayBlocks(filtered);
+    }
+
+    function displayBlocks(blockList) {
+      const results = document.getElementById('results');
+      results.innerHTML = '';
+
+      blockList.forEach(name => {
+        const li = document.createElement('li');
+        li.textContent = name;
+        li.addEventListener('click', () => {
+          const dest = encodeURIComponent(name);
+          window.location.href = `file:///C:/Users/shanu/OneDrive/Desktop/complete%20kce.html?destination=${dest}`;
+        });
+        results.appendChild(li);
+      });
+    }
+  </script>
+
+</body>
+</html>
+

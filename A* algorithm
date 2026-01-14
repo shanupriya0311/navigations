@@ -1,0 +1,177 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Node {
+    string name;
+    double lat, lon;
+};
+
+double toRadians(double degree) {
+    return degree * M_PI / 180.0;
+}
+
+double haversine(double lat1, double lon1, double lat2, double lon2) {
+    double dLat = toRadians(lat2 - lat1);
+    double dLon = toRadians(lon2 - lon1);
+    lat1 = toRadians(lat1);
+    lat2 = toRadians(lat2);
+
+    double a = pow(sin(dLat / 2), 2) +
+               pow(sin(dLon / 2), 2) * cos(lat1) * cos(lat2);
+    double c = 2 * asin(sqrt(a));
+    double R = 6371 * 1000; // meters
+    return R * c;
+}
+
+struct Edge {
+    string to;
+    double distance;
+};
+
+unordered_map<string, vector<Edge>> graph;
+unordered_map<string, Node> nodes;
+
+// ---------- A* Search ----------
+vector<string> astar(string start, string goal) {
+    unordered_map<string, double> gScore, fScore;
+    unordered_map<string, string> cameFrom;
+
+    for (auto &p : nodes) {
+        gScore[p.first] = 1e9;
+        fScore[p.first] = 1e9;
+    }
+
+    gScore[start] = 0;
+    fScore[start] = haversine(nodes[start].lat, nodes[start].lon,
+                              nodes[goal].lat, nodes[goal].lon);
+
+    auto cmp = [&](const pair<double, string> &a, const pair<double, string> &b) {
+        return a.first > b.first;
+    };
+    priority_queue<pair<double, string>, vector<pair<double, string>>, decltype(cmp)> pq(cmp);
+    pq.push({fScore[start], start});
+
+    while (!pq.empty()) {
+        string current = pq.top().second;
+        pq.pop();
+
+        if (current == goal) {
+            vector<string> path;
+            while (cameFrom.find(current) != cameFrom.end()) {
+                path.push_back(current);
+                current = cameFrom[current];
+            }
+            path.push_back(start);
+            reverse(path.begin(), path.end());
+            return path;
+        }
+
+        for (auto &edge : graph[current]) {
+            double tentative_g = gScore[current] + edge.distance;
+            if (tentative_g < gScore[edge.to]) {
+                cameFrom[edge.to] = current;
+                gScore[edge.to] = tentative_g;
+                fScore[edge.to] = tentative_g +
+                    haversine(nodes[edge.to].lat, nodes[edge.to].lon,
+                              nodes[goal].lat, nodes[goal].lon);
+                pq.push({fScore[edge.to], edge.to});
+            }
+        }
+    }
+    return {};
+}
+
+int main() {
+    // ---------- Define campus nodes ----------
+    nodes["BlockA"] = {"BlockA", 10.8805, 77.0213};
+    nodes["BlockB"] = {"BlockB", 10.878834606420286, 77.02238320654868};
+    nodes["BlockC"] = {"BlockC", 10.879050594804585, 77.02043592284528};
+    nodes["Library"] = {"Library", 10.88043607754825, 77.02153026410008};
+    nodes["Canteen"] = {"Canteen", 10.878697638095497, 77.02141761132386};
+    nodes["BlockM"] = {"BlockM", 10.880272770031109, 77.0209509069652};
+    nodes["BlockD"] = {"BlockD", 10.879103274874579, 77.02153026410008};
+
+    // ---------- Define adjacency ----------
+    unordered_map<string, vector<string>> adjacency = {
+        {"BlockA", {"BlockB", "BlockD", "Library"}},
+        {"BlockB", {"BlockA"}},
+        {"BlockC", {"BlockD", "BlockM"}},
+        {"Library", {"BlockA", "BlockM"}},
+        {"Canteen", {"BlockC", "BlockD"}},
+        {"BlockD", {"BlockA", "BlockC", "Canteen"}},
+        {"BlockM", {"BlockC", "Library"}}
+    };
+
+    // ---------- Get user location from input ----------
+    double userLat, userLon;
+    cout << "Enter your current latitude: ";
+    cin >> userLat;
+    cout << "Enter your current longitude: ";
+    cin >> userLon;
+
+    nodes["User"] = {"User", userLat, userLon};
+
+    // ---------- Find nearest node ----------
+    string nearestNode;
+    double minDist = 1e9;
+    for (auto &p : nodes) {
+        if (p.first == "User") continue;
+        double d = haversine(userLat, userLon, p.second.lat, p.second.lon);
+        if (d < minDist) {
+            minDist = d;
+            nearestNode = p.first;
+        }
+    }
+
+    // Connect user only to nearest node
+    adjacency["User"] = {nearestNode};
+    adjacency[nearestNode].push_back("User");
+
+    // ---------- Make all edges bidirectional ----------
+    unordered_map<string, vector<string>> bidir = adjacency;
+    for (auto &p : adjacency) {
+        for (auto &nbr : p.second) {
+            bidir[nbr].push_back(p.first);
+        }
+    }
+
+    // ---------- Build weighted graph ----------
+    graph.clear();
+    for (auto &p : bidir) {
+        for (auto &nbr : p.second) {
+            double d = haversine(nodes[p.first].lat, nodes[p.first].lon,
+                                 nodes[nbr].lat, nodes[nbr].lon);
+            graph[p.first].push_back({nbr, d});
+        }
+    }
+
+    // ---------- Get destination ----------
+    string goal;
+    cout << "\nEnter your destination (BlockA / BlockB / BlockC / Library / Canteen / BlockD / BlockM): ";
+    cin >> goal;
+
+    // ---------- Find shortest path ----------
+    vector<string> path = astar("User", goal);
+
+    // ---------- Output ----------
+    if (!path.empty()) {
+        cout << "\n✅ Shortest Path Found:\n";
+        for (auto &n : path) cout << n << " -> ";
+        cout << "END\n";
+
+        double totalDist = 0;
+        for (int i = 0; i + 1 < path.size(); i++) {
+            totalDist += haversine(nodes[path[i]].lat, nodes[path[i]].lon,
+                                   nodes[path[i + 1]].lat, nodes[path[i + 1]].lon);
+        }
+
+        cout << "Total Distance: " << totalDist << " meters\n";
+    } else {
+        cout << "No path found!\n";
+    }
+
+    cout << "\nNearest connected node: " << nearestNode
+         << " (" << minDist << " meters away)\n";
+
+    return 0;
+}

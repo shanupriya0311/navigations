@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>KCE Blocks Map with Pathfinding</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    window.onload = function() {
+      try {
+        // 1️⃣ Initialize map
+        const map = L.map('map').setView([10.8795, 77.0213], 17);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 20,
+          attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // 2️⃣ Helper functions
+        function toRadians(degree) {
+          return degree * Math.PI / 180;
+        }
+
+        function haversine(lat1, lon1, lat2, lon2) {
+          const R = 6371 * 1000; // Earth radius in meters
+          const dLat = toRadians(lat2 - lat1);
+          const dLon = toRadians(lon2 - lon1);
+          lat1 = toRadians(lat1);
+          lat2 = toRadians(lat2);
+          const a = Math.sin(dLat / 2) ** 2 +
+                    Math.sin(dLon / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
+          const c = 2 * Math.asin(Math.sqrt(a));
+          return R * c;
+        }
+
+        // 3️⃣ Define nodes
+        const nodes = {
+          BlockA: { name: "BlockA", lat: 10.879577357767445, lon: 77.02179234258104 },
+          BlockB: { name: "BlockB", lat: 10.878834606420286, lon: 77.02238320654868 },
+          BlockBPath1: { name: "BlockBPath1", lat: 10.879386523482419, lon: 77.02257192370827 },
+          BlockBPath2: { name: "BlockBPath2", lat: 10.879884312009281, lon: 77.02251913141454 },
+          Entrance: { name: "Entrance", lat: 10.880306010879758, lon: 77.02246603309369 },
+          L1: { name: "L1", lat: 10.880269454128662, lon: 77.02201932187164 },
+          A1: { name: "A1", lat: 10.87984643996847, lon: 77.02207781976976 },
+          A2: { name: "A2", lat: 10.879371201121856, lon: 77.02213099967715 },
+          A3: { name: "A3", lat: 10.87980466075947, lon: 77.02159388261266 },
+          D1: { name: "D1", lat: 10.879345089075265, lon: 77.02167897046448 },
+          M1: { name: "M1", lat: 10.879736769532542, lon: 77.02107271952028 },
+          C1: { name: "C1", lat: 10.879282420154336, lon: 77.02115780737209 },
+          BlockC: { name: "BlockC", lat: 10.879050594804585, lon: 77.02043592284528 },
+          Library: { name: "Library", lat: 10.88043607754825, lon: 77.02153026410008 },
+          Canteen: { name: "Canteen", lat: 10.878697638095497, lon: 77.02141761132386 },
+          BlockM: { name: "BlockM", lat: 10.880272770031109, lon: 77.0209509069652 },
+          BlockD: { name: "BlockD", lat: 10.879103274874579, lon: 77.02153026410008 },
+          GirlsHostel: { name: "GirlsHostel", lat: 10.877919928996462, lon: 77.0226216615251 },
+          M: { name: "M", lat: 10.87985, lon: 77.02100 },
+          Ragavendra:{name:"Ragavendra",lat:10.87847080797589,lon:77.02119822203842},
+          C2:{name:"C2",lat:10.878905067619973,lon:77.02089951153786},
+          C3:{name:"C3",lat:10.878889263589457,lon:77.02121601219488},
+          Auditorium:{name:"Auditorium",lat:10.878604790896688, lon:77.02081904526912},
+          CanteenEntrance:{name:"CanteenEntrance",lat:10.878731223238088, lon:77.02124283428448},
+          Ragavendra:{name:"Ragavendra",lat:10.878473090479671,lon: 77.02121064777901},
+          Auditorium1:{name:"Auditorium1",lat:10.878837327745568,lon: 77.02120899195678},
+          E1:{name:"E1",lat:10.878245584090934,lon:77.02125987583135},
+          BoysHostel:{name:"BoysHostel",lat:10.878142517083607,lon:77.02169855048871},
+          E2:{name:"E2",lat:10.878193467095997,lon: 77.02004604743897},
+           BlockE:{name:"BlockE",lat:10.876864922285531,lon: 77.02049117931118},
+           E3:{name:"E3",lat:10.876841184346834,lon:77.02123269994011},
+           E4:{name:"E4",lat:10.878192236977377,lon:77.0197287511544},
+           BoysHostel1:{name:"BoysHostel1",lat:10.878276856503403, lon:77.01915508180218},
+           Academichall:{name:"Academichall",lat:10.877527094294098,lon: 77.01962634806284}
+
+          // ✅ Added missing node
+        };
+
+        // 4️⃣ Define adjacency list
+        const adjacency = {
+          GirlsHostel: ["BlockB"],
+          BlockB: ["BlockBPath1", "GirlsHostel"],
+          BlockBPath1: ["BlockB", "BlockBPath2", "A2"],
+          BlockBPath2: ["BlockBPath1", "Entrance"],
+          Entrance: ["BlockBPath2", "L1"],
+          L1: ["Library", "A1"],
+          A1: ["L1", "A2"],
+          A2: ["D1", "BlockBPath1"],
+          Library: ["BlockM", "L1", "A3"],
+          A3: ["A1", "Library", "M1", "D1"],
+          D1: ["BlockD", "C1", "A3", "A2"],
+          BlockD: ["C1", "D1"],
+          C1: ["D1", "M1","BlockC"],
+          BlockC:["C1"],
+          M1: ["C1", "A3", "M"],
+          BlockM: ["Library", "M1"],
+          BlockA: ["D1", "A2", "A1", "A3"],
+          Canteen:["C1","Auditorium1"],
+          Auditorium1:["Canteen","Auditorium","Ragavendra"],
+          Ragavendra:["Auditorium1","E1"],
+          E1:["Ragavendra","BoysHostel","E3","E2"],
+          BoysHostel:["E1"],
+          E3:["E1","BlockE"],
+          E2:["E1","BlockE","E4"],
+          BlockE:["E2","E3"],
+          E4:["E2","Academichall"],
+          Academichall:["E4"]
+
+         
+        };
+
+        // 5️⃣ Draw markers
+        Object.values(nodes).forEach(n => {
+          L.marker([n.lat, n.lon]).addTo(map).bindPopup(`<b>${n.name}</b>`);
+        });
+
+        // 6️⃣ Build weighted graph
+        function buildGraph(adjacency, nodes) {
+          const graph = {};
+          for (const node in adjacency) {
+            graph[node] = adjacency[node].map(neighbor => ({
+              to: neighbor,
+              distance: haversine(
+                nodes[node].lat, nodes[node].lon,
+                nodes[neighbor].lat, nodes[neighbor].lon
+              )
+            }));
+          }
+          return graph;
+        }
+
+        // 7️⃣ A* Pathfinding
+        function astar(graph, nodes, start, goal) {
+          const gScore = {}, fScore = {}, cameFrom = {};
+          for (const node in nodes) {
+            gScore[node] = Infinity;
+            fScore[node] = Infinity;
+          }
+          gScore[start] = 0;
+          fScore[start] = haversine(nodes[start].lat, nodes[start].lon, nodes[goal].lat, nodes[goal].lon);
+
+          const pq = [{ node: start, f: fScore[start] }];
+          while (pq.length > 0) {
+            pq.sort((a, b) => a.f - b.f);
+            const current = pq.shift().node;
+            if (current === goal) {
+              const path = [];
+              let cur = current;
+              while (cameFrom[cur]) {
+                path.push(cur);
+                cur = cameFrom[cur];
+              }
+              path.push(start);
+              return path.reverse();
+            }
+
+            for (const edge of graph[current]) {
+              const tentative_g = gScore[current] + edge.distance;
+              if (tentative_g < gScore[edge.to]) {
+                cameFrom[edge.to] = current;
+                gScore[edge.to] = tentative_g;
+                fScore[edge.to] = tentative_g + haversine(nodes[edge.to].lat, nodes[edge.to].lon, nodes[goal].lat, nodes[goal].lon);
+                pq.push({ node: edge.to, f: fScore[edge.to] });
+              }
+            }
+          }
+          return [];
+        }
+
+        // 8️⃣ Get user input & show path
+        setTimeout(() => {
+          const userLat = parseFloat(prompt("Enter your current latitude:"));
+          const userLon = parseFloat(prompt("Enter your current longitude:"));
+          if (isNaN(userLat) || isNaN(userLon)) {
+            alert("Invalid coordinates!");
+            return;
+          }
+
+          nodes["User"] = { name: "User", lat: userLat, lon: userLon };
+
+          let nearestNode = null, minDist = Infinity;
+          for (const key in nodes) {
+            if (key === "User") continue;
+            const d = haversine(userLat, userLon, nodes[key].lat, nodes[key].lon);
+            if (d < minDist) {
+              minDist = d;
+              nearestNode = key;
+            }
+          }
+
+          adjacency["User"] = [nearestNode];
+          if (!adjacency[nearestNode].includes("User"))
+            adjacency[nearestNode].push("User");
+
+          const graph = buildGraph(adjacency, nodes);
+          const goal = prompt("Enter your destination (BlockA / BlockB / BlockC / Library / Canteen / BlockD / BlockM / GirlsHostel):");
+
+          if (!nodes[goal]) {
+            alert("Invalid destination name!");
+            return;
+          }
+
+          const path = astar(graph, nodes, "User", goal);
+          if (path.length > 0) {
+            let totalDist = 0;
+            for (let i = 0; i + 1 < path.length; i++) {
+              totalDist += haversine(
+                nodes[path[i]].lat, nodes[path[i]].lon,
+                nodes[path[i + 1]].lat, nodes[path[i + 1]].lon
+              );
+            }
+
+            alert(`✅ Shortest Path:\n${path.join(" → ")}\nTotal Distance: ${totalDist.toFixed(2)} m`);
+
+            const latlngs = path.map(p => [nodes[p].lat, nodes[p].lon]);
+            L.polyline(latlngs, { color: 'red', weight: 5 }).addTo(map);
+            L.marker([userLat, userLon], { title: "You" }).addTo(map).bindPopup("You are here");
+            map.fitBounds(latlngs);
+          } else {
+            alert("No path found!");
+          }
+        }, 1000);
+      } catch (err) {
+        console.error("Error loading map:", err);
+        alert("Something went wrong! Check console.");
+      }
+    };
+  </script>
+</body>
+</html>
+
